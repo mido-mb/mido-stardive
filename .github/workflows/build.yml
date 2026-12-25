@@ -33,25 +33,28 @@ jobs:
           mkdir -p signing
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > signing/release.jks
-            echo "$SECRET_PASSWORD" > signing/pass.txt
+            printf '%s' "$SECRET_PASSWORD" > signing/pass.txt
           elif [ ! -f signing/release.jks ]; then
             PASS=$(openssl rand -hex 24)
-            echo "$PASS" > signing/pass.txt
-            keytool -genkeypair -keystore signing/release.jks -storepass "$PASS" -keypass "$PASS" -alias stardive -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mido Stardive, O=MIDO STUDIO, C=DZ"
+            printf '%s' "$PASS" > signing/pass.txt
+            keytool -genkeypair -v -keystore signing/release.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=MIDO Star Dive, O=MIDO STUDIO, C=DZ"
           fi
           PASS=$(cat signing/pass.txt)
-          echo "KEYSTORE_FILE=$PWD/signing/release.jks" >> $GITHUB_ENV
-          echo "KEYSTORE_PASSWORD=$PASS" >> $GITHUB_ENV
-          echo "KEY_ALIAS=stardive" >> $GITHUB_ENV
-          echo "KEY_PASSWORD=$PASS" >> $GITHUB_ENV
-      - name: Build universal release APK
+          echo "::add-mask::$PASS"
+          echo "KEYSTORE_FILE=$PWD/signing/release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=upload" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+      - name: Build release APK
         run: gradle :app:assembleRelease --stacktrace
+      - name: Prepare APK
+        run: cp app/build/outputs/apk/release/app-release.apk Mido-Stardive-v1.1.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mido-Stardive-APK
+          path: Mido-Stardive-v1.1.apk
       - name: Publish release
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cp app/build/outputs/apk/release/app-release.apk Mido-Stardive.apk
-          TAG="v1.1.0"
-          gh release create "$TAG" Mido-Stardive.apk --title "Mido Stardive v1.1" --notes "تحديث إجباري من داخل اللعبة"
-
+        run: gh release create "v1.1.0" Mido-Stardive-v1.1.apk --title "MIDO Star Dive v1.1" --notes "تحديث إجباري من داخل اللعبة: كي يخرج تحديث جديد، اللعبة تنزّلو وتثبّتو من الداخل."
