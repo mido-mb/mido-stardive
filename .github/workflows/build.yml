@@ -1,0 +1,55 @@
+name: Build and release APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Restore stable signing key kept in CI
+        uses: actions/cache@v4
+        with:
+          path: signing
+          key: stardive-signing-v1
+      - name: Prepare signing (secret if provided, else CI-cached key)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          SECRET_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p signing
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > signing/release.jks
+            echo "$SECRET_PASSWORD" > signing/pass.txt
+          elif [ ! -f signing/release.jks ]; then
+            PASS=$(openssl rand -hex 24)
+            echo "$PASS" > signing/pass.txt
+            keytool -genkeypair -keystore signing/release.jks -storepass "$PASS" -keypass "$PASS" -alias stardive -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Mido Stardive, O=MIDO STUDIO, C=DZ"
+          fi
+          PASS=$(cat signing/pass.txt)
+          echo "KEYSTORE_FILE=$PWD/signing/release.jks" >> $GITHUB_ENV
+          echo "KEYSTORE_PASSWORD=$PASS" >> $GITHUB_ENV
+          echo "KEY_ALIAS=stardive" >> $GITHUB_ENV
+          echo "KEY_PASSWORD=$PASS" >> $GITHUB_ENV
+      - name: Build universal release APK
+        run: gradle :app:assembleRelease --stacktrace
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Mido-Stardive.apk
+          TAG="v1.0.${{ github.run_number }}"
+          gh release create "$TAG" Mido-Stardive.apk --title "Mido Stardive $TAG" --notes "ستار: عيّط يا ستار، حط مفتاح Gemini المجاني تاعك في التطبيق، عطيه الصلاحيات وحدة بوحدة، واضغط ابدأ التشغيل. المفتاح يتخزن مشفر غير في تلفونك."
