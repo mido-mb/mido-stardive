@@ -47,9 +47,11 @@ jobs:
       - name: Build universal release APK
         run: gradle :app:assembleRelease --stacktrace
       - name: Publish release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk Mido-Stardive.apk
-          TAG="v1.0.${{ github.run_number }}"
-          gh release create "$TAG" Mido-Stardive.apk --title "Mido Stardive $TAG" --notes "ستار: عيّط يا ستار، حط مفتاح Gemini المجاني تاعك في التطبيق، عطيه الصلاحيات وحدة بوحدة، واضغط ابدأ التشغيل. المفتاح يتخزن مشفر غير في تلفونك."
+          TAG="v1.1.0"
+          gh release create "$TAG" Mido-Stardive.apk --title "Mido Stardive v1.1" --notes "تحديث إجباري من داخل اللعبة"
+
